@@ -14,6 +14,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import com.cmhr.box.AppGraph
 import com.cmhr.box.R
@@ -22,9 +23,9 @@ import com.cmhr.box.core.AnnouncementResult
 import com.cmhr.box.core.CmhrException
 import com.cmhr.box.core.NodeDisplay
 import com.cmhr.box.core.SubscriptionStatus
+import com.cmhr.box.core.UsageInfo
 import com.cmhr.box.engine.api.EngineState
 import com.cmhr.box.engine.api.Node
-import com.cmhr.box.engine.api.RoutingMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
@@ -32,21 +33,18 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.telegram.messenger.AndroidUtilities
+import org.telegram.tgui.R as TR
 import org.telegram.ui.ActionBar.ActionBar
+import org.telegram.ui.ActionBar.AlertDialog
 import org.telegram.ui.ActionBar.BaseFragment
 import org.telegram.ui.ActionBar.DrawerLayoutContainer
 import org.telegram.ui.ActionBar.MenuDrawable
 import org.telegram.ui.ActionBar.Theme
 import org.telegram.ui.ActionBar.ThemeDescription
-import org.telegram.ui.Cells.TextCell
 import org.telegram.ui.Components.LayoutHelper
 import org.telegram.ui.Components.RadialProgressView
-import org.telegram.tgui.R as TR
 
-/**
- * Connect screen (root): the paper-plane button in the middle, then the node card, one card for
- * routing, per-app proxy and subscription, and the announcement card at the bottom.
- */
+/** Home keeps traffic, connection state, current node and announcements visible. */
 class HomeFragment : BaseFragment() {
 
     private val engine get() = AppGraph.engine
@@ -56,7 +54,6 @@ class HomeFragment : BaseFragment() {
     private var engineState: EngineState = EngineState.Stopped
     private var nodes: List<Node> = emptyList()
     private var selectedId: String? = null
-    private var routing = RoutingMode.BYPASS_MAINLAND
     // The cached copy shows at once; the card keeps its place while the fresh one loads.
     private var announcement: Announcement? = AppGraph.cmhr.cachedAnnouncement()
     /** Outcome of the last fetch this session; null while the first one is in flight. */
@@ -75,13 +72,9 @@ class HomeFragment : BaseFragment() {
     private var ring: RadialProgressView? = null
     private var title: TextView? = null
     private var subtitle: TextView? = null
-    private var card: LinearLayout? = null
+    private var traffic: SummaryCard? = null
     private var nodeCard: SummaryCard? = null
     private var announcementCard: SummaryCard? = null
-    private var routingRow: TextCell? = null
-    private var perAppRow: TextCell? = null
-    private var subscriptionRow: TextCell? = null
-
     override fun onFragmentCreate(): Boolean {
         // Reaching this screen is what ends the first-run flow, however it ended.
         cmhr.completeOnboarding()
@@ -133,7 +126,7 @@ class HomeFragment : BaseFragment() {
         }
         // As large as the width allows, but small enough that status and the card still fit below.
         val screenDp = AndroidUtilities.displaySize.y / AndroidUtilities.density
-        val spareDp = screenDp - ActionBar.getCurrentActionBarHeight() / AndroidUtilities.density - 2 * (68 + 12) - CARD_ROWS * 50 - 24 - 110
+        val spareDp = screenDp - ActionBar.getCurrentActionBarHeight() / AndroidUtilities.density - 2 * (68 + 12) - (76 + 12) - 24 - 110
         val size = minOf(minOf(AndroidUtilities.displaySize.x, AndroidUtilities.displaySize.y) * 0.58f / AndroidUtilities.density, spareDp)
             .toInt().coerceIn(140, 280)
         val ringFrame = FrameLayout(context)
@@ -162,29 +155,18 @@ class HomeFragment : BaseFragment() {
         }
         column.addView(subtitle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 32f, 4f, 32f, 0f))
         top.addView(column, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT.toFloat(), Gravity.CENTER, 0f, 0f, 0f, 0f))
-        root.addView(top, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 0, 1f))
+        top.minimumHeight = AndroidUtilities.dp(size + 120f)
+        root.addView(top, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 1f))
 
-        // Lower part: the node card, then one rounded card of settings rows.
         nodeCard = SummaryCard(context).apply {
             setOnClickListener { scope?.let { s -> showNodesSheet(s) { s.launch { reload() } } } }
         }
-        root.addView(nodeCard, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 68, 16f, 0f, 16f, 12f))
+        root.addView(nodeCard, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 68, 16f, 0f, 16f, 0f))
 
-        val rows = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            clipToOutline = true
+        traffic = SummaryCard(context, showProgress = true).apply {
+            setOnClickListener { presentFragment(SubscriptionFragment()) }
         }
-        fun row(onClick: () -> Unit) = TextCell(context).also {
-            it.setOnClickListener { onClick() }
-            rows.addView(it, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 50))
-        }
-        routingRow = row { showRoutingSheet(routing) { setRouting(it) } }
-        perAppRow = row { presentFragment(PerAppFragment()) }
-        subscriptionRow = row {
-            presentFragment(if (cmhr.isActivated) SubscriptionFragment() else InviteFragment.create(replace = false))
-        }
-        card = rows
-        root.addView(rows, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 16f, 0f, 16f, 0f))
+        root.addView(traffic, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 76, 16f, 12f, 16f, 0f))
 
         // Announcement in its own card at the bottom; tap reads it in full.
         announcementCard = SummaryCard(context).apply {
@@ -196,10 +178,15 @@ class HomeFragment : BaseFragment() {
         root.addView(announcementCard, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 68, 16f, 12f, 16f, 0f))
         root.setPadding(0, 0, 0, AndroidUtilities.dp(24f))
 
-        fragmentView = root
+        val scroll = ScrollView(context).apply {
+            isFillViewport = true
+            isVerticalScrollBarEnabled = false
+            addView(root, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT.toFloat()))
+        }
+        fragmentView = scroll
         setUpDrawer(context)
         render()
-        return root
+        return scroll
     }
 
     override fun onResume() {
@@ -211,6 +198,16 @@ class HomeFragment : BaseFragment() {
         }
         loadAnnouncement()
         checkAccess()
+        // Existing installations bypass the invite screen. Until acknowledgement the API
+        // uses the legacy request without any installation data.
+        val activity = parentActivity ?: return
+        if (cmhr.isActivated && cmhr.subscriptionEnabled && !AppGraph.deviceNoticeShown && visibleDialog == null) {
+            showDialog(AlertDialog.Builder(activity)
+                .setTitle(activity.getString(R.string.cmhr_section_subscription))
+                .setMessage(activity.getString(R.string.cmhr_device_notice))
+                .setPositiveButton(activity.getString(R.string.cmhr_ok)) { _, _ -> AppGraph.deviceNoticeShown = true }
+                .create())
+        }
     }
 
     // Both can be the moment a sheet held back below finally has the screen to itself.
@@ -243,6 +240,7 @@ class HomeFragment : BaseFragment() {
         menu.onItemClick = { id ->
             container.closeDrawer(false)
             when (id) {
+                DRAWER_BEHAVIOR -> presentFragment(ProxyBehaviorFragment())
                 DRAWER_SUBSCRIPTION -> presentFragment(SubscriptionFragment())
                 DRAWER_ABOUT -> presentFragment(AboutFragment())
             }
@@ -260,6 +258,7 @@ class HomeFragment : BaseFragment() {
         }
         val items = buildList {
             add(CmhrDrawer.Item(DRAWER_CONNECT, R.drawable.cmhr_ic_plane, context.getString(R.string.cmhr_drawer_connect)))
+            add(CmhrDrawer.Item(DRAWER_BEHAVIOR, TR.drawable.msg_settings, context.getString(R.string.cmhr_proxy_behavior)))
             if (cmhr.subscriptionEnabled) {
                 add(CmhrDrawer.Item(DRAWER_SUBSCRIPTION, TR.drawable.msg_calendar2, context.getString(R.string.cmhr_section_subscription)))
             }
@@ -274,14 +273,7 @@ class HomeFragment : BaseFragment() {
     private suspend fun reload() {
         nodes = engine.nodes()
         selectedId = engine.selectedNodeId()
-        routing = engine.routingMode()
         render()
-    }
-
-    private fun setRouting(mode: RoutingMode) {
-        routing = mode
-        render()
-        scope?.launch { engine.setRoutingMode(mode) }
     }
 
     /** A new or edited announcement opens once; the announcement card reopens it. */
@@ -501,9 +493,11 @@ class HomeFragment : BaseFragment() {
         }
 
         val hasNodes = cmhr.isActivated || nodes.isNotEmpty()
-        card?.apply {
-            visibility = if (hasNodes || cmhr.subscriptionEnabled) View.VISIBLE else View.GONE
-            background = Theme.createRoundRectDrawable(AndroidUtilities.dp(12f), Theme.getColor(Theme.key_windowBackgroundGray))
+        traffic?.apply {
+            val usage = if (cmhr.isActivated) cmhr.usage() else UsageInfo()
+            val value = usage.trafficText(context)
+            contentDescription = context.getString(R.string.cmhr_section_subscription) + " · " + value
+            bindTraffic(context.getString(R.string.cmhr_traffic_summary), value, usage.usageFraction?.toFloat() ?: 0f, usage.warn)
         }
         val selected = nodes.firstOrNull { it.id == selectedId }
         nodeCard?.apply {
@@ -515,19 +509,6 @@ class HomeFragment : BaseFragment() {
                 context.delayText(selected?.delayMs), delayColorKey(selected?.delayMs),
             )
         }
-        routingRow?.bindRow(context.getString(R.string.cmhr_routing), context.getString(routing.title()), TR.drawable.msg_language, divider = true)
-        perAppRow?.bindRow(context.getString(R.string.cmhr_per_app), "", TR.drawable.msg_folders, divider = cmhr.subscriptionEnabled)
-        subscriptionRow?.apply {
-            visibility = if (cmhr.subscriptionEnabled) View.VISIBLE else View.GONE
-            bindRow(context.getString(R.string.cmhr_section_subscription), "", TR.drawable.msg_calendar2, divider = false)
-        }
-    }
-
-    private fun TextCell.bindRow(text: CharSequence, value: CharSequence, icon: Int, divider: Boolean) {
-        setColors(Theme.key_windowBackgroundWhiteGrayIcon, Theme.key_windowBackgroundWhiteBlackText)
-        setTextAndValueAndIcon(text, value, icon, divider)
-        valueTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteValueText))
-        background = Theme.getSelectorDrawable(false)
     }
 
     override fun getThemeDescriptions(): ArrayList<ThemeDescription> {
@@ -548,7 +529,7 @@ class HomeFragment : BaseFragment() {
     }
 
     private companion object {
-        const val CARD_ROWS = 3
+        const val DRAWER_BEHAVIOR = 4
         const val DRAWER_CONNECT = 1
         const val DRAWER_SUBSCRIPTION = 2
         const val DRAWER_ABOUT = 3

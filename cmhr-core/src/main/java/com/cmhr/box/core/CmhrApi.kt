@@ -43,11 +43,10 @@ data class SubscriptionPayload(
     val userinfo: String?,
 )
 
-/**
- * Worker protocol, ported from 1.x PrivateSubscriptionManager. A blank endpoint disables that
- * call: optional services return null without opening a connection.
- */
-class CmhrApi(private val versionCode: Int) {
+data class Installation(val id: String, val model: String, val androidVersion: String, val versionName: String)
+
+/** Optional services return null without opening a connection when their endpoint is blank. */
+class CmhrApi(private val versionCode: Int, private val installation: () -> Installation? = { null }) {
 
     /** POST {inviteCode, versionCode} → subscriptionUrl. Non-2xx throws with the server message. */
     suspend fun requestSubscriptionUrl(endpoint: String, inviteCode: String): String? {
@@ -66,6 +65,15 @@ class CmhrApi(private val versionCode: Int) {
                 val body = JSONObject()
                     .put("inviteCode", inviteCode)
                     .put("versionCode", versionCode)
+                    .apply {
+                        installation()?.let { info ->
+                            put("device", JSONObject()
+                                .put("installationId", info.id)
+                                .put("model", info.model)
+                                .put("androidVersion", info.androidVersion)
+                                .put("versionName", info.versionName))
+                        }
+                    }
                     .toString()
                 OutputStreamWriter(connection.outputStream, Charsets.UTF_8).use {
                     it.write(body)

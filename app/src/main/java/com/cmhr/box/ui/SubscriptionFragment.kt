@@ -39,6 +39,10 @@ class SubscriptionFragment : ListFragment() {
 
     override fun fillRows(rows: MutableList<Row>) {
         val context = parentActivity ?: return
+        if (!cmhr.subscriptionEnabled) {
+            rows += Row.Info(context.getString(R.string.cmhr_not_configured_hint))
+            return
+        }
         if (!cmhr.isActivated) {
             rows += Row.Shadow
             rows += Row.Custom(TYPE_ACTION, ID_INVITE, Action(TR.drawable.msg_link, context.getString(R.string.cmhr_invite_submit), null, Theme.key_windowBackgroundWhiteBlueText4, Theme.key_windowBackgroundWhiteBlueText4))
@@ -125,21 +129,10 @@ class SubscriptionFragment : ListFragment() {
 
     private data class UsagePayload(val title: String, val value: String, val fraction: Float?, val warn: Boolean)
 
-    private fun trafficText(context: Context): String {
-        val used = usage.used.coerceAtLeast(0L)
-        return when {
-            usage.total > 0L -> context.getString(R.string.cmhr_traffic_used_total, formatBytes(used), formatBytes(usage.total))
-            used > 0L -> context.getString(R.string.cmhr_traffic_used_only, formatBytes(used))
-            else -> context.getString(R.string.cmhr_traffic_unlimited)
-        }
-    }
-
-    private fun trafficPayload(context: Context): UsagePayload {
-        val title = context.getString(R.string.cmhr_traffic)
-        if (usage.total <= 0L) return UsagePayload(title, trafficText(context), null, false)
-        val fraction = (usage.used.coerceAtLeast(0L).toDouble() / usage.total).toFloat().coerceIn(0f, 1f)
-        return UsagePayload(title, trafficText(context), fraction, warn = fraction >= 0.9f)
-    }
+    private fun trafficPayload(context: Context) = UsagePayload(
+        context.getString(R.string.cmhr_traffic), usage.trafficText(context),
+        usage.usageFraction?.toFloat() ?: 0f, usage.warn,
+    )
 
     private fun validityPayload(context: Context): UsagePayload {
         val title = context.getString(R.string.cmhr_validity)

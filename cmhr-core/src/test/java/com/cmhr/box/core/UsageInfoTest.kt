@@ -4,6 +4,19 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class UsageInfoTest {
+    @Test fun missingTrafficAndRealZeroAreDistinct() {
+        assertNull(UsageInfo.parse(null).displayedUsed)
+        assertNull(UsageInfo.parse("total=100; download=bad").usageFraction)
+        assertNull(UsageInfo.parse("upload=3; download=4").displayedTotal)
+        assertEquals(7L, UsageInfo.parse("upload=3; download=4").displayedUsed)
+        assertEquals(0L, UsageInfo.parse("download=0; total=12").displayedUsed)
+        assertEquals(0.0, UsageInfo.parse("upload=0; total=12").usageFraction!!, 0.0)
+        assertNull(UsageInfo.parse("upload=5; total=0").usageFraction)
+        assertFalse(UsageInfo.parse("upload=89;total=100").warn)
+        assertTrue(UsageInfo.parse("upload=10; download=80; total=100").warn)
+        assertEquals(1.0, UsageInfo.parse("download=110; total=100").usageFraction!!, 0.0)
+    }
+
     @Test fun unlimitedValuesAndOmittedExpiryAreKnown() {
         for (header in listOf("expire=0", "expire=-1", "upload=1; download=2; total=0")) {
             val info = UsageInfo.parse(header)

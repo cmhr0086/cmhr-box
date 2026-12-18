@@ -2,7 +2,6 @@ import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
 }
 
 // Service addresses come from -P, env or the git-ignored local.properties only; none are
@@ -14,7 +13,9 @@ val endpointProperties = Properties().apply {
 
 android {
     namespace = "com.cmhr.box"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = property("cmhr.applicationId") as String
@@ -68,12 +69,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlin {
-        compilerOptions {
-            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
-        }
-    }
-
     // Moved from :v2rayng (library modules have no locale config); keep in sync with upstream.
     androidResources {
         generateLocaleConfig = true
@@ -90,7 +85,10 @@ android {
             "ar",
             "az",
             "bn",
-            "bqi-rIR"
+            "bqi-rIR",
+            "pt-rBR",
+            "pt-rPT",
+            "ps"
         )
     }
 
@@ -99,6 +97,12 @@ android {
             // Same as upstream: libhevsockstun.so is run as an executable from nativeLibraryDir.
             useLegacyPackaging = true
         }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
 

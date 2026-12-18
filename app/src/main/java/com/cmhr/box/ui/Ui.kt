@@ -13,6 +13,7 @@ import com.cmhr.box.R
 import com.cmhr.box.core.AppAccessIssue
 import com.cmhr.box.core.CmhrException
 import com.cmhr.box.core.InvalidReason
+import com.cmhr.box.core.UsageInfo
 import org.telegram.ui.ActionBar.AlertDialog
 import org.telegram.ui.ActionBar.BaseFragment
 import org.telegram.ui.ActionBar.Theme
@@ -51,6 +52,10 @@ fun Context.formatUpdatedAt(epochSeconds: Long): String =
             epochSeconds * 1000, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS
         )
     )
+
+fun UsageInfo.trafficText(context: Context): String = context.getString(
+    R.string.cmhr_traffic_used_total, displayedUsed?.let(::formatBytes) ?: "--", displayedTotal?.let(::formatBytes) ?: "--",
+)
 
 /** Binary units up to TB (tgui's formatFileSize stops at GB, so 10 TB reads "10240 GB"). */
 fun formatBytes(bytes: Long): String {

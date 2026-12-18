@@ -99,6 +99,7 @@ class InviteFragment(args: Bundle?) : BaseFragment(args) {
         column.addView(headline, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT))
         description = TextView(context).apply {
             text = context.getString(if (replace) R.string.cmhr_invite_replace_description else R.string.cmhr_invite_description)
+                .plus("\n" + context.getString(R.string.cmhr_device_notice))
             setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f)
             gravity = Gravity.CENTER
             setLineSpacing(AndroidUtilities.dp(2f).toFloat(), 1f)
@@ -185,6 +186,7 @@ class InviteFragment(args: Bundle?) : BaseFragment(args) {
     private fun submit() {
         val code = field?.text?.toString()?.trim().orEmpty()
         if (code.isEmpty() || submitting) return
+        AppGraph.deviceNoticeShown = true
         submitting = true
         setBusy(true)
         error?.visibility = View.GONE

@@ -17,6 +17,7 @@
     <string name="cmhr_current_node">Current node</string>
     <string name="cmhr_node_unselected">None</string>
     <string name="cmhr_section_subscription">Manage subscription</string>
+    <string name="cmhr_traffic_summary">Data used</string>
     <string name="cmhr_traffic">Traffic</string>
     <string name="cmhr_traffic_used_total">%1$s / %2$s</string>
     <string name="cmhr_traffic_used_only">%s used</string>
@@ -152,4 +153,15 @@
     <string name="cmhr_drawer_connect">Connect</string>
     <string name="cmhr_section_usage">Usage</string>
     <string name="cmhr_change_invite_action">Change</string>
+    <string name="cmhr_proxy_behavior">Proxy behavior</string>
+    <string name="cmhr_geo_update">Geo file updates</string>
+    <string name="cmhr_geo_source">Rule source</string>
+    <string name="cmhr_geo_download">Update all</string>
+    <string name="cmhr_geo_downloading">Downloading %1$s</string>
+    <string name="cmhr_geo_result">Updated %1$d of %2$d files</string>
+    <string name="cmhr_geo_fail">Failed to update %1$s. Existing files were kept.</string>
+    <string name="cmhr_device_notice">Activation and refresh send a random installation ID, model, OS and app versions for device statistics. The administrator retains only the latest public IP per installation for a configurable period (30 days by default).</string>
+    <string name="cmhr_geo_missing">Not installed</string>
+    <string name="cmhr_geo_hint">Tap Update all after switching sources. The China and private IP file always uses its fixed source.</string>
+    <string name="cmhr_operation_failed">Operation failed. Try again.</string>
 </resources>

@@ -21,6 +21,17 @@ class CmhrApiTest {
             body = """{"serviceEnabled":false,"minVersionCode":9999,"updateUrl":"https://update.example.invalid","updateMessage":"Upgrade","disabledMessage":"Disabled"}""")
     }
 
+    @Test fun deviceInfoIsOnlySentToTheInviteEndpoint() = runBlocking {
+        val client = CmhrApi(102) { Installation("test-id", "phone", "15", "2.1.0") }
+        client.requestSubscriptionUrl("https://$host/subscription", "example")
+        val device = JSONObject(FakeHttp.requests.single().body.toString("UTF-8")).getJSONObject("device")
+        assertEquals("test-id", device.getString("installationId"))
+        assertEquals("phone", device.getString("model"))
+        assertEquals("15", device.getString("androidVersion"))
+        assertEquals("2.1.0", device.getString("versionName"))
+        assertFalse(device.has("ip"))
+    }
+
     @Test fun allEightConfigurationsOnlyContactEnabledServices() = runBlocking {
         for (mask in 0..7) {
             FakeHttp.requests.clear()
@@ -37,6 +48,7 @@ class CmhrApiTest {
             FakeHttp.requests.firstOrNull { it.url.path == "/subscription" }?.let {
                 assertEquals("POST", it.requestMethod)
                 val json = JSONObject(it.body.toString("UTF-8"))
+                assertFalse(json.has("device"))
                 assertEquals("test-invite", json.getString("inviteCode"))
                 assertEquals(100, json.getInt("versionCode"))
                 assertEquals("https://config.example.invalid/self-hosted", subscription)

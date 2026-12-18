@@ -18,7 +18,7 @@ try {
     $content = if (Test-Path $properties) { [IO.File]::ReadAllText($properties,$encoding) } else { '' }
     $sdkLine = 'sdk.dir=' + $Sdk.Replace('\','/')
     if ($Action -eq 'Setup') {
-        & "$Sdk\cmdline-tools\latest\bin\sdkmanager.bat" "--sdk_root=$Sdk" 'platforms;android-36' 'platforms;android-37.0' 'build-tools;37.0.0' 'cmake;3.22.1' 'ndk;28.2.13676358' 'ndk;30.0.16248370' 'platform-tools'
+        & "$Sdk\cmdline-tools\latest\bin\sdkmanager.bat" "--sdk_root=$Sdk" 'platforms;android-36' 'platforms;android-37.1' 'build-tools;37.0.0' 'cmake;3.22.1' 'ndk;28.2.13676358' 'ndk;30.0.16248370' 'platform-tools'
         if ($LASTEXITCODE) { throw 'SDK installation failed' }
         if ($content -match '(?m)^sdk\.dir=') {
             $content = $content -replace '(?m)^sdk\.dir=[^\r\n]*',$sdkLine
@@ -41,7 +41,7 @@ try {
         $unix = Join-Path (Split-Path $gitBin) 'usr\bin'
         if (Test-Path "$unix\sh.exe") { $env:Path = "$unix;$originalPath" }
         if (!(Get-Command sh.exe -ErrorAction SilentlyContinue)) { throw 'Install Git for Windows with Git Bash.' }
-        $tasks += ':cmhr-core:testDebugUnitTest',':v2rayng:testPlaystoreDebugUnitTest'
+        $tasks += ':cmhr-core:testDebugUnitTest',':engine-v2rayng:testDebugUnitTest',':v2rayng:testPlaystoreDebugUnitTest'
     }
     if ($Action -in 'Release','All') {
         if ($content -notmatch '(?m)^CMHR_SIGNING_STORE_FILE=\S') { throw 'Missing release signing configuration.' }

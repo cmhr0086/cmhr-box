@@ -7,6 +7,7 @@ import android.content.IntentFilter
 import android.net.VpnService
 import androidx.core.content.ContextCompat
 import com.cmhr.box.engine.api.EngineState
+import com.cmhr.box.engine.api.GeoAssets
 import com.cmhr.box.engine.api.Node
 import com.cmhr.box.engine.api.PerAppMode
 import com.cmhr.box.engine.api.PerAppProxy
@@ -66,6 +67,8 @@ class V2rayNgEngine(context: Context) : ProxyEngine {
     private val assetsReady: Deferred<Unit> = scope.async {
         SettingsManager.initAssets(appContext, appContext.assets)
     }
+
+    val geo: GeoAssets by lazy { V2rayNgGeoAssets(appContext, assetsReady, scope) }
 
     // Daemon and test service report back through upstream's UI broadcast.
     private val receiver = object : BroadcastReceiver() {

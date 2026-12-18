@@ -3,6 +3,12 @@
 基于 [v2rayNG](https://github.com/2dust/v2rayNG)（Xray 内核）的 Android 代理客户端，界面使用 [telegram-11-ui](https://github.com/cmhr0086/telegram-11-ui)（tgui）。
 包名 `com.cmhr.box`，与 1.x（CCHR-Box，`com.cchr.box`）并存，不做覆盖升级。
 
+## 2.1.0 本地开发版
+
+首页的「已用流量」卡片位于公告上方，点击可进入订阅管理。未激活或缺少数据时显示 `--`，达到总量的 90% 时标红。侧边栏「代理行为」集中提供路由模式、分应用代理和三个内置 Geo 文件的更新功能。
+
+激活和刷新时可附带安装编号、机型、Android 版本和应用版本。随机编号保存在应用的非备份目录，换网络不改变编号，重装或清除数据会生成新编号。旧版请求仍受支持。
+
 ## 结构
 
 ```
@@ -22,7 +28,7 @@ app/                      壳：Application、tgui 页面、依赖注入
 
 ## 构建
 
-需要 JDK 21、Android SDK（platform 37、build-tools 37）、NDK `30.0.16248370`（编译 hev）和 `28.2.13676358`（tgui 的 rlottie）、CMake 3.22.1。
+需要 JDK 21、Android SDK（platform 36 和 37.1、build-tools 37）、NDK `30.0.16248370`（编译 hev）和 `28.2.13676358`（tgui 的 rlottie）、CMake 3.22.1。
 
 ```bash
 git submodule update --init
@@ -37,7 +43,7 @@ scripts/apply-patches.sh     # 复制 V2rayNG/app 到 .patched/ 并按编号打�
 
 用 Android Studio 打开包含 `settings.gradle.kts` 的 CMHR-Box 目录。Gradle JDK 选择 JDK 21，使用仓库自带的 Wrapper。命令行需要 Git、JDK 21（设置 `JAVA_HOME`）、Windows 自带的 tar、curl 和 Android SDK Command-line Tools。脚本默认使用 `D:\Android\Sdk` 与 `D:\Android\Gradle`，可用 `-Sdk`、`-GradleHome` 指定其他目录。
 
-首次从 Git 检出后，在项目根目录执行以下命令。Setup 会安装 SDK 36、37.0、Build Tools、CMake 和两套 NDK，并更新本机的 sdk.dir。
+首次从 Git 检出后，在项目根目录执行以下命令。Setup 会安装 SDK 36、37.1、Build Tools、CMake 和两套 NDK，并更新本机的 sdk.dir。
 
 ```powershell
 git submodule update --init
@@ -66,7 +72,7 @@ Release 和 All 需要在本机 `local.properties` 配置 `CMHR_SIGNING_STORE_FI
 
 | 键 | 作用 |
 |---|---|
-| `CMHR_SUBSCRIPTION_ENDPOINT` | `POST {inviteCode, versionCode}` → `{subscriptionUrl}`，失败时非 2xx + `{message}` |
+| `CMHR_SUBSCRIPTION_ENDPOINT` | `POST {inviteCode, versionCode, device?}` → `{subscriptionUrl}`，失败时非 2xx + `{message}` |
 | `CMHR_ANNOUNCEMENT_ENDPOINT` | `GET` → `{enabled, title, content, updatedAt}` |
 | `CMHR_APP_CONTROL_ENDPOINT` | `GET` → `{serviceEnabled, minVersionCode, updateUrl, updateMessage, disabledMessage}` |
 | `CMHR_DEFAULT_UPDATE_URL` | 应用控制没有给出有效 https 更新链接时使用的备用链接 |
@@ -78,7 +84,7 @@ Release 和 All 需要在本机 `local.properties` 配置 `CMHR_SIGNING_STORE_FI
 1. `git -C upstream/v2rayNG fetch --tags && git -C upstream/v2rayNG checkout <新 tag>`
 2. 对照新 tag 的 `V2rayNG/gradle.properties` 更新根目录 `gradle.properties` 中复制过来的那一段。
 3. `scripts/build-native.sh && scripts/apply-patches.sh`，补丁打不上时脚本会直接失败（不允许模糊匹配）。
-4. `./gradlew :v2rayng:testPlaystoreDebugUnitTest :cmhr-core:testDebugUnitTest :app:assembleDebug`
+4. `./gradlew :v2rayng:testPlaystoreDebugUnitTest :cmhr-core:testDebugUnitTest :engine-v2rayng:testDebugUnitTest :app:assembleDebug`
 5. 提交子模块指针。
 
 ## 许可证

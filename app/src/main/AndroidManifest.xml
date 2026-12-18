@@ -27,13 +27,17 @@
 
         <!-- Upstream launcher (LAUNCHER + LEANBACK_LAUNCHER); replaced by MainActivity above. -->
         <activity
-            android:name="com.v2ray.ang.ui.main.MainActivity"
+            android:name="com.v2ray.ang.ui.mobile.main.MainActivity"
             tools:node="remove" />
 
-        <!-- Upstream NotificationManager opens com.v2ray.ang.ui.main.MainActivity by class;
+        <activity
+            android:name="com.v2ray.ang.ui.tv.main.TvMainActivity"
+            tools:node="remove" />
+
+        <!-- Upstream NotificationManager opens com.v2ray.ang.ui.mobile.main.MainActivity by class;
              this alias takes that component name and routes it to our MainActivity. -->
         <activity-alias
-            android:name="com.v2ray.ang.ui.main.MainActivity"
+            android:name="com.v2ray.ang.ui.mobile.main.MainActivity"
             android:exported="false"
             android:targetActivity=".MainActivity" />
 

@@ -55,9 +55,17 @@ class ConnectButton(context: Context) : View(context) {
 private class ProgressLine(context: Context) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
-    var fraction = 0f
-    var trackColor = 0
-    var fillColor = 0
+    private var fraction = 0f
+    private var trackColor = 0
+    private var fillColor = 0
+
+    fun bind(progress: Float, warn: Boolean) {
+        fraction = progress
+        // The light player track nearly disappears on the gray summary card.
+        trackColor = (Theme.getColor(Theme.key_windowBackgroundWhiteGrayIcon) and 0x00ffffff) or 0x50000000
+        fillColor = Theme.getColor(if (warn) Theme.key_text_RedBold else Theme.key_featuredStickers_addButton)
+        invalidate()
+    }
 
     override fun onDraw(canvas: Canvas) {
         val radius = height / 2f
@@ -105,10 +113,7 @@ class UsageCell(context: Context) : FrameLayout(context) {
         value.setTextColor(Theme.getColor(if (warn) Theme.key_text_RedBold else Theme.key_windowBackgroundWhiteValueText))
         line.visibility = if (fraction == null) GONE else VISIBLE
         requestLayout()
-        line.trackColor = Theme.getColor(Theme.key_player_progressBackground)
-        line.fillColor = Theme.getColor(if (warn) Theme.key_text_RedBold else Theme.key_featuredStickers_addButton)
-        line.fraction = fraction ?: 0f
-        line.invalidate()
+        line.bind(fraction ?: 0f, warn)
         invalidate()
     }
 
@@ -290,7 +295,8 @@ class AboutHeaderCell(context: Context) : LinearLayout(context) {
 }
 
 /** Rounded summary card: small label, bold title, optional coloured value, arrow. */
-class SummaryCard(context: Context) : FrameLayout(context) {
+class SummaryCard(context: Context, showProgress: Boolean = false) : FrameLayout(context) {
+    private val progress = if (showProgress) ProgressLine(context) else null
     private val label = TextView(context)
     private val title = TextView(context)
     private val value = TextView(context)
@@ -303,12 +309,23 @@ class SummaryCard(context: Context) : FrameLayout(context) {
         title.typeface = AndroidUtilities.bold()
         title.isSingleLine = true
         title.ellipsize = TextUtils.TruncateAt.END
-        addView(title, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT.toFloat(), Gravity.START or Gravity.TOP, 16f, 32f, 110f, 0f))
+        addView(title, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT.toFloat(), Gravity.START or Gravity.TOP, 16f, 32f, if (showProgress) 44f else 110f, 0f))
         value.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
         addView(value, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT.toFloat(), Gravity.END or Gravity.CENTER_VERTICAL, 0f, 0f, 40f, 0f))
+        progress?.let {
+            addView(it, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 4f, Gravity.BOTTOM, 16f, 0f, 16f, 11f))
+        }
+        clipToOutline = true
+        foreground = Theme.getSelectorDrawable(false)
         arrow.setImageResource(R.drawable.msg_arrowright)
         arrow.scaleType = ImageView.ScaleType.CENTER
         addView(arrow, LayoutHelper.createFrame(24, 24f, Gravity.END or Gravity.CENTER_VERTICAL, 0f, 0f, 12f, 0f))
+    }
+
+    fun bindTraffic(labelText: CharSequence, amount: CharSequence, fraction: Float, warn: Boolean) {
+        bind(labelText, amount)
+        if (warn) title.setTextColor(Theme.getColor(Theme.key_text_RedBold))
+        progress?.bind(fraction, warn)
     }
 
     fun bind(labelText: CharSequence, titleText: CharSequence, valueText: CharSequence = "", valueKey: Int = Theme.key_windowBackgroundWhiteGrayText2) {

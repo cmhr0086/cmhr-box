@@ -33,6 +33,33 @@ scripts/apply-patches.sh     # 复制 V2rayNG/app 到 .patched/ 并按编号打�
 
 `local.properties` 至少需要 `sdk.dir=...`。
 
+### Windows / PowerShell
+
+用 Android Studio 打开包含 `settings.gradle.kts` 的 CMHR-Box 目录。Gradle JDK 选择 JDK 21，使用仓库自带的 Wrapper。命令行需要 Git、JDK 21（设置 `JAVA_HOME`）、Windows 自带的 tar、curl 和 Android SDK Command-line Tools。脚本默认使用 `D:\Android\Sdk` 与 `D:\Android\Gradle`，可用 `-Sdk`、`-GradleHome` 指定其他目录。
+
+首次从 Git 检出后，在项目根目录执行以下命令。Setup 会安装 SDK 36、37.0、Build Tools、CMake 和两套 NDK，并更新本机的 sdk.dir。
+
+```powershell
+git submodule update --init
+git -C upstream/v2rayNG submodule update --init --recursive hev-socks5-tunnel
+.\scripts\build.ps1 Setup
+.\scripts\build-native.ps1
+.\scripts\build.ps1 Prepare
+```
+
+已有匹配的 `native/libs` 时可跳过 HEV 编译。Prepare 从 v2rayNG 当前提交导出源码，应用补丁并复制原生库，旧副本会保留在 `.patched/previous-*`。升级上游、重编原生库或改补丁后再运行 Prepare。不要在 Gradle 构建期间替换副本。首次下载当前锁定的 Xray AAR 时会核对 SHA-256。升级到其他内核版本时请先按上文运行 `scripts/build-native.sh --aar-only` 获取匹配的 AAR。
+
+日常构建只需按需运行其中一条命令。依赖已缓存时可追加 `-Offline`。
+
+```powershell
+.\scripts\build.ps1 Debug
+.\scripts\build.ps1 Test
+.\scripts\build.ps1 Release
+.\scripts\build.ps1 All
+```
+
+Release 和 All 需要在本机 `local.properties` 配置 `CMHR_SIGNING_STORE_FILE`、`CMHR_SIGNING_STORE_PASSWORD`、`CMHR_SIGNING_KEY_ALIAS`、`CMHR_SIGNING_KEY_PASSWORD`。密钥相对路径以 app 目录为基准。不要提交或分享密钥和本地配置。APK 输出至 `app/build/outputs/apk/`，正式版构建脚本会执行 apksigner 验签。
+
 ## 服务地址
 
 仓库不包含任何服务地址，开源构建中以下功能全部停用。自行部署时按需配置：

@@ -1,0 +1,2 @@
+# prepare.ps1 applies these patches to LF sources exported by git archive.
+patches/*.patch text eol=lf

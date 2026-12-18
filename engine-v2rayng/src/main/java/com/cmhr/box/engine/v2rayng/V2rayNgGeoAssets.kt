@@ -23,10 +23,12 @@ internal class V2rayNgGeoAssets(
     private val context: Context,
     private val ready: Deferred<Unit>,
     private val scope: CoroutineScope,
+    private val mirror: String,
 ) : GeoAssets {
     override val sources = AppConfig.GEO_FILES_SOURCES.toList()
     private val names = listOf(AppConfig.GEOSITE_DAT, AppConfig.GEOIP_DAT, AppConfig.GEOIP_ONLY_CN_PRIVATE_DAT)
     private val directory by lazy { File(Utils.userAssetPath(context).also { check(it.isNotBlank()) }) }
+    private val history by lazy { context.getSharedPreferences("geo_updates", Context.MODE_PRIVATE) }
     private val current = MutableStateFlow(GeoState(
         MmkvManager.decodeSettingsString(AppConfig.PREF_GEO_FILES_SOURCES)?.takeIf { it in sources } ?: sources.first()
     ))
@@ -36,7 +38,15 @@ internal class V2rayNgGeoAssets(
         scope.launch {
             try {
                 ready.await()
-                current.value = current.value.copy(files = metadata())
+                val files = metadata()
+                // Freeze the initial baseline so a partial download cannot reset the reminder.
+                val now = System.currentTimeMillis()
+                val baseline = history.getLong("freshness", 0L).takeIf { it in 1..now } ?: run {
+                    val oldest = files.map { it.modifiedAt }.filter { it in 1..now }.minOrNull() ?: now
+                    history.edit().putLong("freshness", oldest).apply()
+                    oldest
+                }
+                current.value = current.value.copy(files = files, freshnessAt = baseline)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -60,7 +70,7 @@ internal class V2rayNgGeoAssets(
     override fun updateAll() {
         val previous = current.value
         if (previous.downloading != null || previous.files.isEmpty()) return
-        if (!current.compareAndSet(previous, previous.copy(downloading = names.first(), failures = null))) return
+        if (!current.compareAndSet(previous, previous.copy(downloading = names.first(), failures = null, unavailable = false))) return
         scope.launch {
             val failures = mutableListOf<String>()
             try {
@@ -69,7 +79,10 @@ internal class V2rayNgGeoAssets(
                     if (!download(name, previous.source)) failures += name
                     current.value = current.value.copy(files = metadata())
                 }
-                current.value = current.value.copy(downloading = null, failures = failures.toList())
+                val updated = if (failures.isEmpty()) {
+                    System.currentTimeMillis().also { history.edit().putLong("freshness", it).apply() }
+                } else previous.freshnessAt
+                current.value = current.value.copy(downloading = null, failures = failures.toList(), freshnessAt = updated)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -79,15 +92,32 @@ internal class V2rayNgGeoAssets(
     }
 
     private fun download(name: String, source: String): Boolean {
-        val url = if (name == AppConfig.GEOIP_ONLY_CN_PRIVATE_DAT) AppConfig.GEOIP_ONLY_CN_PRIVATE_URL
-            else String.format(AppConfig.GITHUB_DOWNLOAD_URL, source) + "/" + name
-        return listOf(SettingsManager.getHttpPort(), 0).distinct().any { port ->
-            installGeoFile(File(directory, name)) { temp ->
-                HttpUtil.downloadToFile(UrlContentRequest(
-                    url = url, timeout = 15000, httpPort = port,
-                    proxyUsername = SettingsManager.getSocksUsername(),
-                    proxyPassword = SettingsManager.getSocksPassword(),
-                ), temp)
+        val target = File(directory, name)
+        val common = name == AppConfig.GEOIP_ONLY_CN_PRIVATE_DAT
+        val id = if (common) "common" else source.substringBefore('/').lowercase()
+        if (mirror.isNotBlank() && installGeoFile(target) { temp ->
+                downloadMirror("${mirror.trimEnd('/')}/geo/$id/$name", temp)
+            }) {
+            android.util.Log.i("CmhrGeo", "Verified mirror file: $name")
+            return true
+        }
+        val repo = if (common) "Loyalsoldier/geoip" else source
+        val urls = listOf(
+            if (common) AppConfig.GEOIP_ONLY_CN_PRIVATE_URL
+            else if (id == "runetfreedom") "https://raw.githubusercontent.com/$repo/release/$name"
+            else String.format(AppConfig.GITHUB_DOWNLOAD_URL, source) + "/" + name,
+            "https://cdn.jsdelivr.net/gh/$repo@release/$name"
+        )
+        val ports = listOf(SettingsManager.getHttpPort(), 0).distinct()
+        return urls.any { url ->
+            ports.any { port ->
+                installGeoFile(target) { temp ->
+                    HttpUtil.downloadToFile(UrlContentRequest(
+                        url = url, timeout = 15000, httpPort = port,
+                        proxyUsername = SettingsManager.getSocksUsername(),
+                        proxyPassword = SettingsManager.getSocksPassword(),
+                    ), temp)
+                }
             }
         }
     }

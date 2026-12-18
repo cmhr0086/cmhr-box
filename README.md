@@ -7,6 +7,8 @@
 
 首页的「已用流量」卡片位于公告上方，点击可进入订阅管理。未激活或缺少数据时显示 `--`，达到总量的 90% 时标红。侧边栏「代理行为」集中提供路由模式、分应用代理和三个内置 Geo 文件的更新功能。
 
+首次使用时按设备上最早的有效 Geo 文件时间计时。距上次完整更新满 72 小时后，回到首页时会在公告等弹窗结束后提醒更新。点击「立即更新」会打开 Geo 页面并开始下载。每次显示后至少间隔 24 小时才会再次提醒。三个文件全部更新成功才重置计时，切换来源或部分失败不会延后到期时间。
+
 激活和刷新时可附带安装编号、机型、Android 版本和应用版本。随机编号保存在应用的非备份目录，换网络不改变编号，重装或清除数据会生成新编号。旧版请求仍受支持。
 
 ## 结构
@@ -76,6 +78,9 @@ Release 和 All 需要在本机 `local.properties` 配置 `CMHR_SIGNING_STORE_FI
 | `CMHR_ANNOUNCEMENT_ENDPOINT` | `GET` → `{enabled, title, content, updatedAt}` |
 | `CMHR_APP_CONTROL_ENDPOINT` | `GET` → `{serviceEnabled, minVersionCode, updateUrl, updateMessage, disabledMessage}` |
 | `CMHR_DEFAULT_UPDATE_URL` | 应用控制没有给出有效 https 更新链接时使用的备用链接 |
+| `CMHR_GEO_MIRROR` | 可选 Geo 镜像站根地址。只配置在构建环境中，客户端无需站点密码 |
+
+配置镜像后，客户端优先直连 `/geo/{source}/{file}`，校验响应头 `X-Checksum-Sha256` 和文件结构。来源标识为 `loyalsoldier`、`runetfreedom`、`fdeghy`，精简 IP 文件固定使用 `common`。未配置镜像或校验、下载失败时，依次尝试 GitHub 和 jsDelivr。每个文件使用临时文件校验后再替换，失败时保留该文件的本地版本。APK 仍包含初始 Geo 文件。
 
 读取顺序：Gradle `-P` → 同名环境变量 → `local.properties`（已被 Git 忽略）→ 空。非空值必须是不带用户凭据和片段的 https 地址；任一为空只停用对应功能。
 

@@ -10,6 +10,8 @@ data class GeoState(
     val downloading: String? = null,
     val failures: List<String>? = null,
     val unavailable: Boolean = false,
+    /** Last complete update, or the initial local file date for an existing installation. */
+    val freshnessAt: Long = 0L,
 )
 
 /** Only the built-in routing assets are exposed. */

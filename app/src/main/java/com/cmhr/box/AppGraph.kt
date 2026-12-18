@@ -28,7 +28,7 @@ object AppGraph {
     val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     /** Main process only: the engine listens for daemon broadcasts there. */
-    private val adapter by lazy { V2rayNgEngine(app) }
+    private val adapter by lazy { V2rayNgEngine(app, BuildConfig.CMHR_GEO_MIRROR) }
     val engine: ProxyEngine get() = adapter
     val geo: GeoAssets get() = adapter.geo
 

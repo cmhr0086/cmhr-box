@@ -152,6 +152,10 @@
     <string name="cmhr_change_invite_action">更换</string>
     <string name="cmhr_proxy_behavior">代理行为</string>
     <string name="cmhr_geo_update">Geo 文件更新</string>
+    <string name="cmhr_geo_reminder_title">更新 Geo 规则？</string>
+    <string name="cmhr_geo_reminder_message">Geo 文件已超过 3 天未更新。更新后，域名和 IP 分流将使用最新规则。</string>
+    <string name="cmhr_geo_now">立即更新</string>
+    <string name="cmhr_geo_later">稍后提醒</string>
     <string name="cmhr_geo_source">规则来源</string>
     <string name="cmhr_geo_download">一键更新</string>
     <string name="cmhr_geo_downloading">正在下载 %1$s</string>

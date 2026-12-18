@@ -12,6 +12,7 @@ object EndpointConfiguration {
         "CMHR_ANNOUNCEMENT_ENDPOINT",
         "CMHR_APP_CONTROL_ENDPOINT",
         "CMHR_DEFAULT_UPDATE_URL",
+        "CMHR_GEO_MIRROR",
     )
 
     /** Order: -P property, environment, local.properties, empty. */

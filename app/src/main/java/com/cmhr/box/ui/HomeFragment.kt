@@ -21,6 +21,7 @@ import com.cmhr.box.R
 import com.cmhr.box.core.Announcement
 import com.cmhr.box.core.AnnouncementResult
 import com.cmhr.box.core.CmhrException
+import com.cmhr.box.core.GeoReminder
 import com.cmhr.box.core.NodeDisplay
 import com.cmhr.box.core.SubscriptionStatus
 import com.cmhr.box.core.UsageInfo
@@ -31,6 +32,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.tgui.R as TR
@@ -62,6 +64,7 @@ class HomeFragment : BaseFragment() {
     private var connecting = false
     private var accessJob: Job? = null
     private var announcementJob: Job? = null
+    private var reminderJob: Job? = null
     private var connectJob: Job? = null
     private var timeoutJob: Job? = null
     private var stopWhenUp = false
@@ -208,20 +211,59 @@ class HomeFragment : BaseFragment() {
                 .setPositiveButton(activity.getString(R.string.cmhr_ok)) { _, _ -> AppGraph.deviceNoticeShown = true }
                 .create())
         }
+        scheduleGeoReminder()
     }
 
-    // Both can be the moment a sheet held back below finally has the screen to itself.
+    // Allow the access check and unread announcement to take precedence.
+    private fun scheduleGeoReminder() {
+        reminderJob?.cancel()
+        reminderJob = scope?.launch {
+            delay(450)
+            accessJob?.join()
+            announcementJob?.join()
+            AppGraph.geo.state.first { it.files.isNotEmpty() || it.unavailable }
+            val activity = parentActivity ?: return@launch
+            if (isPaused || parentLayout?.lastFragment !== this@HomeFragment ||
+                (drawerContainer()?.drawerPosition ?: 0f) > 0f || visibleDialog != null) return@launch
+            openUnreadAnnouncement()
+            val geo = AppGraph.geo.state.value
+            if (visibleDialog != null || geo.downloading != null || geo.unavailable) return@launch
+            val prefs = activity.getSharedPreferences("geo_updates", Context.MODE_PRIVATE)
+            val now = System.currentTimeMillis()
+            if (!GeoReminder.due(now, geo.freshnessAt, prefs.getLong("shown", 0L))) return@launch
+            val dialog = AlertDialog.Builder(activity)
+                .setTopAnimation(TR.raw.chats_archive, 72, false, Theme.getColor(Theme.key_dialogTopBackground))
+                .setTitle(activity.getString(R.string.cmhr_geo_reminder_title))
+                .setMessage(activity.getString(R.string.cmhr_geo_reminder_message))
+                .setPositiveButton(activity.getString(R.string.cmhr_geo_now)) { _, _ ->
+                    presentFragment(GeoFilesFragment())
+                    AppGraph.geo.updateAll()
+                }
+                .setNegativeButton(activity.getString(R.string.cmhr_geo_later), null)
+                .create()
+            if (showDialog(dialog) != null) prefs.edit().putLong("shown", now).apply()
+        }
+    }
+
     override fun onTransitionAnimationEnd(isOpen: Boolean, backward: Boolean) {
         super.onTransitionAnimationEnd(isOpen, backward)
-        if (isOpen) openUnreadAnnouncement()
+        if (isOpen) {
+            openUnreadAnnouncement()
+            scheduleGeoReminder()
+        }
     }
 
     override fun onDialogDismiss(dialog: Dialog?) {
         super.onDialogDismiss(dialog)
-        openUnreadAnnouncement()
+        // BaseFragment clears visibleDialog after this callback returns.
+        fragmentView?.post {
+            openUnreadAnnouncement()
+            scheduleGeoReminder()
+        }
     }
 
     override fun onPause() {
+        reminderJob?.cancel()
         super.onPause()
         drawerContainer()?.apply {
             setAllowOpenDrawer(false, false)

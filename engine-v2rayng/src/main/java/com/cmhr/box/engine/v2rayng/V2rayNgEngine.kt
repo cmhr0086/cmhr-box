@@ -47,7 +47,7 @@ import java.util.concurrent.ConcurrentHashMap
  * Managed nodes live in one upstream subscription group with a fixed id and no URL, so the
  * upstream subscription updater skips it; cmhr-core fetches the content and hands it over.
  */
-class V2rayNgEngine(context: Context) : ProxyEngine {
+class V2rayNgEngine(context: Context, geoMirror: String = "") : ProxyEngine {
 
     private val appContext = context.applicationContext
     private val _state = MutableStateFlow<EngineState>(EngineState.Stopped)
@@ -68,7 +68,7 @@ class V2rayNgEngine(context: Context) : ProxyEngine {
         SettingsManager.initAssets(appContext, appContext.assets)
     }
 
-    val geo: GeoAssets by lazy { V2rayNgGeoAssets(appContext, assetsReady, scope) }
+    val geo: GeoAssets by lazy { V2rayNgGeoAssets(appContext, assetsReady, scope, geoMirror) }
 
     // Daemon and test service report back through upstream's UI broadcast.
     private val receiver = object : BroadcastReceiver() {

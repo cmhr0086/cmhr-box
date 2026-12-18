@@ -3,7 +3,15 @@
 基于 [v2rayNG](https://github.com/2dust/v2rayNG)（Xray 内核）的 Android 代理客户端，界面使用 [telegram-11-ui](https://github.com/cmhr0086/telegram-11-ui)（tgui）。
 包名 `com.cmhr.box`，与 1.x（CCHR-Box，`com.cchr.box`）并存，不做覆盖升级。
 
-## 2.1.0 本地开发版
+## 2.1.0 正式版
+
+本版使用 [v2rayNG 2.4.6](https://github.com/2dust/v2rayNG/tree/2.4.6) 和 [AndroidLibXrayLite v26.12.11](https://github.com/2dust/AndroidLibXrayLite/releases/tag/v26.12.11)。GitHub Release 仅发布源码，不提供 APK 或 AAB。构建时请通过 Git 检出子模块。
+
+```bash
+git clone --branch v2.1.0 https://github.com/cmhr0086/cmhr-box.git
+cd cmhr-box
+git submodule update --init
+```
 
 首页的「已用流量」卡片位于公告上方，点击可进入订阅管理。未激活或缺少数据时显示 `--`，达到总量的 90% 时标红。侧边栏「代理行为」集中提供路由模式、分应用代理和三个内置 Geo 文件的更新功能。
 
@@ -70,7 +78,7 @@ Release 和 All 需要在本机 `local.properties` 配置 `CMHR_SIGNING_STORE_FI
 
 ## 服务地址
 
-仓库不包含任何服务地址，开源构建中以下功能全部停用。自行部署时按需配置：
+仓库不包含部署方的业务地址。未配置时，订阅、公告和应用控制等对应服务关闭，Geo 更新仍可使用公开来源。自行部署时可按需配置以下选项。
 
 | 键 | 作用 |
 |---|---|

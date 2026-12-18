@@ -10,6 +10,11 @@ build/
 /.patched/
 /native/
 
+# Keep Android distribution artifacts local.
+*.apk
+*.apks
+*.aab
+
 # Signing material
 *.jks
 *.keystore
